@@ -1,36 +1,27 @@
+# urls.py
+
 from django.urls import path
 from . import views
 
 urlpatterns = [
-    # Dashboard
-    path('dashboard/', views.dashboard, name='dashboard'),
 
-    # Room Types
-    path('room-types/', views.RoomTypeListView.as_view(), name='room-type-list'),
-    path('room-types/<int:pk>/', views.RoomTypeDetailView.as_view(), name='room-type-detail'),
+    path('dashboard/',views.dashboard,name='dashboard'),
+    path('room-categories/',views.room_categories,name='room_categories'),
+    path('add-room-category/',views.add_room_category,name='add_room_category'),
+    path('edit-room-category/<int:id>/',views.edit_room_category,name='edit_room_category'),
+    path('delete-room-category/<int:id>/',views.delete_room_category,name='delete_room_category'),
+    path('rooms/',views.rooms,name='rooms'),
+    path('add-room/',views.add_room,name='add_room'),
+    path('edit-room/<int:id>/',views.edit_room,name='edit_room'),
+    path('delete-room/<int:id>/',views.delete_room,name='delete_room'),
+    path('instant-booking/',views.instant_booking,name='instant_booking'),
+    path('pre-booking/',views.pre_booking,name='pre_booking'),
+    path('check-in/<int:id>/',views.check_in_guest,name='check_in_guest'),
+    path('check-out/<int:id>/',views.check_out_guest,name='check_out_guest'),
+    path('payment/',views.payment_view,name='payment'),
+    path('withdrawal/',views.withdrawal_view,name='withdrawal'),
+    path('daily-income/',views.daily_income,name='daily_income'),
 
-    # Rooms
-    path('rooms/', views.RoomListView.as_view(), name='room-list'),
-    path('rooms/<int:pk>/', views.RoomDetailView.as_view(), name='room-detail'),
 
-    # Guests
-    path('guests/', views.GuestListView.as_view(), name='guest-list'),
-    path('guests/<int:pk>/', views.GuestDetailView.as_view(), name='guest-detail'),
 
-    # Bookings
-    path('bookings/', views.BookingListView.as_view(), name='booking-list'),
-    path('bookings/<int:pk>/', views.BookingDetailView.as_view(), name='booking-detail'),
-    path('bookings/<int:pk>/confirm/', views.booking_confirm, name='booking-confirm'),
-    path('bookings/<int:pk>/check-in/', views.booking_check_in, name='booking-check-in'),
-    path('bookings/<int:pk>/check-out/', views.booking_check_out, name='booking-check-out'),
-    path('bookings/<int:pk>/cancel/', views.booking_cancel, name='booking-cancel'),
-    path('bookings/<int:pk>/invoice/', views.booking_invoice, name='booking-invoice'),
-
-    # Payments
-    path('payments/', views.PaymentListView.as_view(), name='payment-list'),
-    path('payments/<int:pk>/', views.PaymentDetailView.as_view(), name='payment-detail'),
-
-    # Expenses
-    path('expenses/', views.ExpenseListView.as_view(), name='expense-list'),
-    path('expenses/<int:pk>/', views.ExpenseDetailView.as_view(), name='expense-detail'),
 ]
