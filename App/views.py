@@ -273,6 +273,9 @@ def rooms(request):
                 'id': room.category_id,
                 'name': room.category.name,
                 'category_type': room.category.category_type,
+                'price_per_day': str(
+                    room.category.price_per_day
+                ),
             },
             'floor': room.floor,
             # 'base_price': str(
