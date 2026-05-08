@@ -269,7 +269,10 @@ def rooms(request):
 
             'id': room.id,
             'room_number': room.room_number,
-            'category': room.category.name,
+            'category': {
+                'id': room.category_id,
+                'name': room.category.name,
+            },
             'floor': room.floor,
             'base_price': str(
                 room.base_price
@@ -490,9 +493,7 @@ def instant_booking(request):
                 'address'
             ),
 
-            id_proof=data.get(
-                'id_proof'
-            )
+            id_proof=data.get('id_proof') or ''
         )
 
         booking = Booking.objects.create(
@@ -625,9 +626,7 @@ def pre_booking(request):
                 'address'
             ),
 
-            id_proof=data.get(
-                'id_proof'
-            )
+            id_proof=data.get('id_proof') or ''
         )
 
         booking = Booking.objects.create(
@@ -680,8 +679,83 @@ def pre_booking(request):
 
 
 # =========================================================
-# CHECK IN
+# BOOKINGS LIST (for frontend list/table)
 # =========================================================
+
+def _booking_status_front(status):
+    s = (status or '').upper()
+    if s == 'PRE_BOOKED':
+        return 'confirmed'
+    if s == 'CHECKED_IN':
+        return 'checked_in'
+    if s == 'CHECKED_OUT':
+        return 'checked_out'
+    return (status or 'pending').lower()
+
+
+def _booking_to_dict(b):
+    room = b.room
+    category = getattr(room, 'category', None)
+    net_amount = b.tariff_amount
+    amount_paid = b.total_paid
+    amount_due = (net_amount or 0) - (amount_paid or 0)
+    if amount_due < 0:
+        amount_due = 0
+
+    return {
+        'id': b.id,
+        'status': _booking_status_front(b.status),
+        'check_in_date': b.check_in.date().isoformat() if b.check_in else None,
+        'check_out_date': b.expected_check_out.date().isoformat() if b.expected_check_out else None,
+        'check_in_at': b.check_in.isoformat() if b.check_in else None,
+        'check_out_at': b.actual_check_out.isoformat() if b.actual_check_out else None,
+        'total_amount': str(net_amount or 0),
+        'net_amount': str(net_amount or 0),
+        'amount_paid': str(amount_paid or 0),
+        'amount_due': str(amount_due or 0),
+        'guest': {
+            'full_name': getattr(b.guest, 'full_name', ''),
+            'phone': getattr(b.guest, 'phone_number', ''),
+        },
+        'room': {
+            'id': room.id,
+            'room_number': room.room_number,
+            'room_type': {'id': category.id, 'name': category.name} if category else None,
+        },
+    }
+
+
+def bookings(request):
+    if request.method != 'GET':
+        return json_error('Invalid request method', 405)
+
+    qs = Booking.objects.select_related('guest', 'room', 'room__category').order_by('-created_at')
+
+    status_filter = request.GET.get('status')
+    search = request.GET.get('search')
+
+    if status_filter:
+        sf = status_filter.lower()
+        if sf in ['confirmed', 'reserved', 'pre_booked']:
+            qs = qs.filter(status='PRE_BOOKED')
+        elif sf in ['checked_in', 'in_house']:
+            qs = qs.filter(status='CHECKED_IN')
+        elif sf in ['checked_out', 'past']:
+            qs = qs.filter(status='CHECKED_OUT')
+
+    if search:
+        s = search.strip()
+        qs = qs.filter(
+            Q(guest__full_name__icontains=s)
+            | Q(guest__phone_number__icontains=s)
+            | Q(room__room_number__icontains=s)
+            | Q(room__category__name__icontains=s)
+        )
+
+    items = list(qs[:500])
+    return json_success('Bookings fetched', [_booking_to_dict(b) for b in items])
+
+
 # =========================================================
 # CHECK IN
 # =========================================================
@@ -817,6 +891,33 @@ def check_out_guest(request, id):
 
 @csrf_exempt
 def payment_view(request):
+
+    if request.method == 'GET':
+
+        payments = Payment.objects.select_related('booking', 'booking__guest').order_by('-created_at')
+
+        data = []
+
+        for payment in payments:
+
+            data.append({
+
+                'id': payment.id,
+                'booking': {
+                    'id': payment.booking.id,
+                    'booking_id': payment.booking.booking_id,
+                    'guest_name': payment.booking.guest.full_name
+                },
+                'amount': str(payment.amount),
+                'payment_method': payment.payment_method,
+                'note': payment.note,
+                'created_at': payment.created_at
+            })
+
+        return json_success(
+            'Payments fetched',
+            data
+        )
 
     if request.method != 'POST':
 
