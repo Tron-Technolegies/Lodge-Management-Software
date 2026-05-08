@@ -1096,10 +1096,13 @@ def withdrawal_view(request):
 # =========================================================
 # DAILY INCOME
 # =========================================================
+from django.utils import timezone
+from django.db.models import Sum
+
 
 def daily_income(request):
 
-    today = date.today()
+    today = timezone.localdate()
 
     payments = Payment.objects.filter(
         created_at__date=today
@@ -1117,12 +1120,18 @@ def daily_income(request):
         Sum('amount')
     )['amount__sum'] or 0
 
-    net_income = total_income - total_withdrawals
+    net_income = (
+        total_income
+        -
+        total_withdrawals
+    )
 
     data = {
 
         'total_income': total_income,
+
         'total_withdrawals': total_withdrawals,
+
         'net_income': net_income
     }
 
@@ -1130,8 +1139,6 @@ def daily_income(request):
         'Daily income fetched',
         data
     )
-
-
 
 # =========================================================
 # BOOKINGS BY DATE
