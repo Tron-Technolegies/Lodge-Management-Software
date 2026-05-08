@@ -272,11 +272,12 @@ def rooms(request):
             'category': {
                 'id': room.category_id,
                 'name': room.category.name,
+                'category_type': room.category.category_type,
             },
             'floor': room.floor,
-            'base_price': str(
-                room.base_price
-            ),
+            # 'base_price': str(
+            #     room.base_price
+            # ),
             'status': room.status
         })
 
@@ -328,15 +329,15 @@ def add_room(request):
 
             floor=data.get('floor'),
 
-            base_price=data.get(
-                'base_price'
-            ),
+            # base_price=data.get(
+            #     'base_price'
+            # ),
 
             status=data.get('status')
         )
 
         return json_success(
-            'Room added',
+            'Room added',    
             {
                 'id': room.id
             },
@@ -837,19 +838,42 @@ def check_out_guest(request, id):
 
         booking = Booking.objects.get(id=id)
 
-        # Prevent repeated checkout
+        # ============================================
+        # PREVENT REPEATED CHECKOUT
+        # ============================================
+
         if booking.status == 'CHECKED_OUT':
 
             return json_error(
                 'Guest already checked out'
             )
 
-        # Prevent checkout before checkin
+        # ============================================
+        # PREVENT INVALID CHECKOUT
+        # ============================================
+
         if booking.status == 'PRE_BOOKED':
 
             return json_error(
                 'Guest not checked in yet'
             )
+
+        # ============================================
+        # CALCULATE PENDING AMOUNT
+        # ============================================
+
+        pending_amount = (
+
+            booking.tariff_amount
+
+            -
+
+            booking.total_paid
+        )
+
+        # ============================================
+        # UPDATE BOOKING
+        # ============================================
 
         booking.status = 'CHECKED_OUT'
 
@@ -857,11 +881,19 @@ def check_out_guest(request, id):
 
         booking.save()
 
+        # ============================================
+        # UPDATE ROOM
+        # ============================================
+
         room = booking.room
 
         room.status = 'AVAILABLE'
 
         room.save()
+
+        # ============================================
+        # RESPONSE
+        # ============================================
 
         return json_success(
 
@@ -869,11 +901,28 @@ def check_out_guest(request, id):
 
             {
                 'booking_id': booking.id,
+
                 'booking_status': booking.status,
+
                 'room_number': room.room_number,
+
                 'room_status': room.status,
+
                 'guest_name': booking.guest.full_name,
-                'checked_out_at': booking.actual_check_out
+
+                'checked_out_at': booking.actual_check_out,
+
+                'tariff_amount': str(
+                    booking.tariff_amount
+                ),
+
+                'total_paid': str(
+                    booking.total_paid
+                ),
+
+                'pending_amount': str(
+                    pending_amount
+                )
             }
         )
 
@@ -883,7 +932,6 @@ def check_out_guest(request, id):
             'Booking not found',
             404
         )
-
 
 # =========================================================
 # PAYMENT
@@ -1079,3 +1127,112 @@ def daily_income(request):
         'Daily income fetched',
         data
     )
+
+
+
+# =========================================================
+# BOOKINGS BY DATE
+# =========================================================
+
+from datetime import datetime
+
+from django.views.decorators.csrf import csrf_exempt
+
+
+@csrf_exempt
+def bookings_by_date(request):
+
+    if request.method != 'GET':
+
+        return json_error(
+            'Invalid request method',
+            405
+        )
+
+    try:
+
+        selected_date = request.GET.get(
+            'date'
+        )
+
+        if not selected_date:
+
+            return json_error(
+                'Date is required'
+            )
+
+        # ============================================
+        # CONVERT TO DATE
+        # ============================================
+
+        selected_date = datetime.strptime(
+            selected_date,
+            '%Y-%m-%d'
+        ).date()
+
+        # ============================================
+        # FETCH BOOKINGS
+        # ============================================
+
+        bookings = Booking.objects.select_related(
+            'guest',
+            'room',
+            'room__category'
+        ).filter(
+            check_in__date=selected_date
+        )
+
+        # ============================================
+        # RESPONSE
+        # ============================================
+
+        data = []
+
+        for booking in bookings:
+
+            data.append({
+
+                'booking_id': booking.id,
+
+                'guest_name': booking.guest.full_name,
+
+                'room_number': booking.room.room_number,
+
+                'room_category': booking.room.category.name,
+
+                'ac_type': booking.room.category.category_type,
+
+                'status': booking.status,
+
+                'check_in': booking.check_in,
+
+                'expected_check_out': booking.expected_check_out,
+
+                'tariff_amount': str(
+                    booking.tariff_amount
+                ),
+
+                'total_paid': str(
+                    booking.total_paid
+                ),
+
+                'assisted_by': booking.assisted_by
+            })
+
+        return json_success(
+
+            'Bookings fetched',
+
+            {
+                'date': selected_date,
+                'total_bookings': len(data),
+                'bookings': data
+            }
+        )
+
+    except Exception as e:
+
+        return json_error(
+            str(e),
+            500
+        )

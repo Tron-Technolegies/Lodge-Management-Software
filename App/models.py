@@ -45,10 +45,10 @@ class Room(models.Model):
 
     floor = models.CharField(max_length=50)
 
-    base_price = models.DecimalField(
-        max_digits=10,
-        decimal_places=2
-    )
+    # base_price = models.DecimalField(
+    #     max_digits=10,
+    #     decimal_places=2
+    # )
 
     status = models.CharField(
         max_length=20,

@@ -22,6 +22,7 @@ urlpatterns = [
     path('payment/',views.payment_view,name='payment'),
     path('withdrawal/',views.withdrawal_view,name='withdrawal'),
     path('daily-income/',views.daily_income,name='daily_income'),
+    path('bookings-by-date/',views.bookings_by_date,name='bookings_by_date'),
 
 
 
